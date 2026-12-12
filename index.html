@@ -24,8 +24,8 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%;padding-bottom:calc(76px + var(--lift) + env(safe-area-inset-bottom))}
-:root{--lift:58px}
-body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:var(--lift);background:var(--surface);border-top:1px solid var(--line);z-index:4;pointer-events:none}
+:root{--lift:0px}
+
 body.locked::after{display:none}
 h1,h2,h3{margin:0;text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
@@ -100,7 +100,7 @@ td:last-child{text-align:right;font-weight:700}
 .nrow .tr i{display:block;height:100%;background:var(--c);border-radius:99px;transition:width .5s}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:7px}
 .lv-r{--c:var(--r)}.lv-o{--c:var(--o)}.lv-y{--c:var(--y)}.lv-g{--c:var(--g)}.lv-b{--c:var(--b)}
-nav{position:fixed;left:0;right:0;bottom:var(--lift);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding-bottom:max(env(safe-area-inset-bottom),12px);z-index:5}nav::after{content:"";position:absolute;left:0;right:0;top:100%;height:120px;background:var(--surface)}
 nav .in{max-width:560px;margin:0 auto;display:flex}
 nav button{flex:1;border:0;background:transparent;min-height:64px;font-weight:800;font-size:14px;color:var(--muted);cursor:pointer;position:relative}
 nav button.on{color:var(--accent)}
@@ -130,7 +130,7 @@ details[open]>summary::after{content:"−"}
 .row.r2{flex-wrap:wrap}.row.r2 .m{flex:1 1 100%}.row.r2 .q{width:100%;justify-content:flex-end;margin-top:6px}.row.r2 .q .v{min-width:120px;text-align:center}
 .delit{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:6px 8px;border-radius:10px;background:#fff6dc;color:#7a5a00;font-size:13px}.rst{width:34px;height:34px;flex:0 0 34px;border-radius:50%;border:0;background:#f5c518;color:#3a2a00;font-size:20px;font-weight:800;cursor:pointer;line-height:1}
 [hidden]{display:none!important}
-.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(84px + env(safe-area-inset-bottom));max-height:90%;overflow:auto}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));max-height:90%;overflow:auto}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(84px + var(--lift) + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-weight:700;display:none;z-index:30;max-width:528px;margin:0 auto}
 body.ro .edit{display:none!important}
 body.locked .wrap,body.locked nav{display:none}
@@ -166,7 +166,7 @@ body.locked .wrap,body.locked nav{display:none}
         <label class="pl"><span>Сумма чека, ₽</span><input id="p-sum" inputmode="decimal" placeholder="считается сама"></label>
         <label class="pl"><span>Заметка</span><input id="p-note" class="wide" placeholder="необязательно" style="text-align:left"></label>
       </div>
-      <datalist id="p-names"></datalist>
+      <datalist id="p-names"></datalist><datalist id="p-kinds"></datalist>
       <button class="btn" type="submit">Внести</button>
       <button class="btn ghost" type="button" id="p-cancel" style="margin-top:10px">Отмена</button>
     </form>
@@ -489,7 +489,20 @@ function buyHtml(w){
   return html;
 }
 var SHOPDEF={'Говядина':{shop:'Лента или опт',prot:19,pack:0.27},'Бёдра куриные':{shop:'Лента или опт',prot:18,pack:0.27},'Грудка куриная':{shop:'Лента или опт',prot:22,pack:0.27},'Рыба':{shop:'Лента',prot:20,pack:0.25},'Яйца':{shop:'Лента'},'Творог 5%':{shop:'Лента',prot:17,pack:0.7},'Кефир':{shop:'Лента'},'Булгур':{shop:'Метро'},'Овсянка':{shop:'Метро'},'Финики':{shop:'Метро'}};
+var migrating=false;
+function migrateLegacy(){
+  if(migrating||role!=='editor')return;var old=data.stock.filter(function(s){return s.v!==2});if(!old.length)return;migrating=true;
+  old.forEach(function(s){var pk=+s.pack||0,u=s.unit||'',q=+s.qty||0,mn=+s.min||0,meas=MEAS.indexOf(u)>=0?u:'шт';
+    var size=pk||(q>0?q:(mn>0?mn:1));
+    var o=Object.assign(strip(s),{v:2,size:Math.round(size*1000)/1000,meas:meas,qty:Math.round(q/size*100)/100,min:Math.round(mn/size*100)/100,unit:'уп.',step:0.1,pack:0,
+      price:(+s.price||0)*size,bulkQty:(+s.bulkQty||0)/size,bulkPrice:(+s.bulkPrice||0)*size,
+      note:(s.note?s.note+' · ':'')+(MEAS.indexOf(u)<0&&u?'100% = '+fmtq(size)+' '+u:''),kind:s.kind||guessKind(s.name)});
+    put('stock',s.id,o)});
+  setTimeout(function(){migrating=false},3000);
+}
 function renderStock(){
+  migrateLegacy();
+  var kl=$('#p-kinds');if(kl){var ks={};data.stock.forEach(function(s){if(s.kind)ks[s.kind]=1});kl.innerHTML=Object.keys(ks).sort().map(function(k){return '<option value="'+esc(k)+'">'}).join('')}
   var dl=$('#p-names');if(dl)dl.innerHTML=live().map(function(s){return '<option value="'+esc(s.name)+'">'}).join('');
   var w=warnItems();
   var bd=$('#bd');bd.style.display=w.length?'block':'none';bd.textContent=w.length;
@@ -498,7 +511,7 @@ function renderStock(){
   var items=live().filter(function(s){return placeF==='Все'||s.place===placeF}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ru')});
   var html=items.map(function(s){
     var low=(+s.min||0)>0&&(+s.qty||0)<(+s.min);
-    return '<div class="row'+(s.v===2?' r2':'')+'"><div class="m"><b>'+esc(s.name)+'</b><small><span class="chip'+(low?' warn':'')+'">'+(low?'мало · ':'')+esc(s.place||'')+'</span>'+(s.note?' '+esc(s.note):'')+(s.v===2?'<span class="pinfo">'+[(+s.size?fmtq(+s.size)+' '+esc(s.meas||''):''),esc(s.shop||''),(+s.price?fmtq(Math.round(s.price*100)/100)+' ₽':''),(protCost(s,+s.price)>0?f1(protCost(s,+s.price))+' ₽/г белка':'')].filter(Boolean).join(' · ')+'</span>':'')+(s.v!==2&&(s.shop||s.price)?'<span class="pinfo">'+(s.shop?esc(s.shop):'')+(s.price?(s.shop?' · ':'')+rub(+s.price)+' за '+esc(s.unit||''):'')+(s.v===2&&perBase(s,+s.price)>0?' · '+f1(perBase(s,+s.price))+' ₽/'+baseAmt(s).u:'')+(protCost(s,+s.price)>0?' · '+f1(protCost(s,+s.price))+' ₽/г белка':'')+'</span>':'')+'</small></div>'+
+    return '<div class="row'+(s.v===2?' r2':'')+'"><div class="m">'+(s.kind&&String(s.kind).toLowerCase()!==String(s.name||'').toLowerCase()?'<span style="font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.03em">'+esc(s.kind)+'</span>':'')+'<b style="display:block">'+esc(s.name)+'</b><small><span class="chip'+(low?' warn':'')+'">'+(low?'мало · ':'')+esc(s.place||'')+'</span>'+(s.note?' '+esc(s.note):'')+(s.v===2?'<span class="pinfo">'+[(+s.size?fmtq(+s.size)+' '+esc(s.meas||''):''),esc(s.shop||''),(+s.price?fmtq(Math.round(s.price*100)/100)+' ₽':''),(protCost(s,+s.price)>0?f1(protCost(s,+s.price))+' ₽/г белка':'')].filter(Boolean).join(' · ')+'</span>':'')+(s.v!==2&&(s.shop||s.price)?'<span class="pinfo">'+(s.shop?esc(s.shop):'')+(s.price?(s.shop?' · ':'')+rub(+s.price)+' за '+esc(s.unit||''):'')+(s.v===2&&perBase(s,+s.price)>0?' · '+f1(perBase(s,+s.price))+' ₽/'+baseAmt(s).u:'')+(protCost(s,+s.price)>0?' · '+f1(protCost(s,+s.price))+' ₽/г белка':'')+'</span>':'')+'</small></div>'+
      '<div class="q"><button class="ib edit" data-act="dec" data-id="'+esc(s.id)+'" aria-label="Съели, минус">−</button><span class="v">'+qtyLabel(s)+'</span><button class="ib edit" data-act="inc" data-id="'+esc(s.id)+'" aria-label="Докупили, плюс">+</button><button class="ib x edit" data-act="edit" data-id="'+esc(s.id)+'" aria-label="Изменить">⋯</button></div></div>';
   }).join('');
   if(!html){
@@ -521,7 +534,8 @@ function stockForm(x,s){
   function sel(id,list,cur,blank){var o=(blank?'<option value="">'+blank+'</option>':'');if(cur&&list.indexOf(cur)<0)o+='<option selected>'+esc(cur)+'</option>';
     return '<select id="'+id+'">'+o+list.map(function(m){return '<option'+(m===cur?' selected':'')+'>'+esc(m)+'</option>'}).join('')+'</select>'}
   var more=c.bq||c.bp||c.week||s.note;
-  return '<div class="f1"><label for="'+x+'-name">Название</label><input id="'+x+'-name" value="'+esc(s.name||'')+'" required></div>'+
+  return '<div class="f1"><label for="'+x+'-kind">Продукт (для списка покупок)</label><input id="'+x+'-kind" list="p-kinds" value="'+esc(s.kind||guessKind(s.name||''))+'" placeholder="молоко, творог…"></div>'+
+   '<div class="f1"><label for="'+x+'-name">Товар с упаковки</label><input id="'+x+'-name" value="'+esc(s.name||'')+'" required></div>'+
    '<div class="f2"><div><label for="'+x+'-size">Объём упаковки</label><input id="'+x+'-size" inputmode="decimal" value="'+v(c.size)+'" placeholder="напр. 1,5" required></div><div><label for="'+x+'-meas">Мера</label>'+sel(x+'-meas',MEAS,c.meas)+'</div></div>'+
    '<div class="f2"><div><label for="'+x+'-qty">Сколько упаковок</label><input id="'+x+'-qty" inputmode="decimal" value="'+(v(c.qty)||'0')+'"></div><div><label for="'+x+'-place">Где лежит</label>'+sel(x+'-place',PLACES,s.place||'Холодильник')+'</div></div>'+
    '<div class="f1"><label for="'+x+'-min">Купить, когда упаковок меньше</label><input id="'+x+'-min" inputmode="decimal" value="'+(v(c.min)||'0')+'"></div>'+
@@ -543,7 +557,7 @@ function bindCalc(x){
 function readForm(x,old){
   old=old||{};var price=parse($('#'+x+'-price').value),oc=stockVals(old);
   var pd=old.priceDate||'';if(price>0&&(!old.id||Math.abs(price-oc.price)>0.001||!pd))pd=ymd(new Date());
-  return {v:2,name:$('#'+x+'-name').value.trim()||old.name||'',size:parse($('#'+x+'-size').value),meas:$('#'+x+'-meas').value,qty:parse($('#'+x+'-qty').value),unit:'уп.',step:0.1,pack:0,
+  return {v:2,kind:$('#'+x+'-kind').value.trim(),name:$('#'+x+'-name').value.trim()||old.name||'',size:parse($('#'+x+'-size').value),meas:$('#'+x+'-meas').value,qty:parse($('#'+x+'-qty').value),unit:'уп.',step:0.1,pack:0,
     place:$('#'+x+'-place').value,min:parse($('#'+x+'-min').value),shop:$('#'+x+'-shop').value,price:price,priceDate:price>0?pd:'',prot:parse($('#'+x+'-prot').value),fat:parse($('#'+x+'-fat').value),kcal:parse($('#'+x+'-kcal').value),regPrice:old.regPrice||0,
     bulkQty:parse($('#'+x+'-bq').value),bulkPrice:parse($('#'+x+'-bp').value),week:parse($('#'+x+'-week').value),note:$('#'+x+'-note').value.trim(),cat:old.cat||''};
 }
@@ -557,6 +571,7 @@ function openEdit(id){
   $('#e-del').onclick=function(){softDel(s);closeSheet();toast('Удалено из запасов. Вернуть — в «Истории покупок»')};
   $('#ef').onsubmit=function(e){e.preventDefault();put('stock',id,readForm('e',s));closeSheet()};
 }
+function guessKind(n){var w=String(n||'').trim().split(/\s+/)[0]||'';return w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():''}
 function guessCat(n){n=String(n||'').toLowerCase();
   if(/протеин/.test(n))return 'Протеин';
   if(/молок|кефир|творо|смет|йогурт|сыр|ацидоф|ряженк|сливк/.test(n))return 'Молочка';
@@ -587,7 +602,7 @@ var sumTouched=false,catTouched=false;
 function findStock(n){n=String(n||'').trim().toLowerCase();return data.stock.find(function(x){return String(x.name||'').trim().toLowerCase()===n})}
 function pItems(){return Array.prototype.map.call(document.querySelectorAll('#p-items .pitem'),function(el){
   function g(k){return el.querySelector('[data-k='+k+']').value}
-  return {name:g('name').trim(),size:parse(g('size')),meas:g('meas'),n:parse(g('n'))||1,price:parse(g('price')),regPrice:parse(g('reg')),prot:parse(g('prot')),fat:parse(g('fat')),kcal:parse(g('kcal'))}})}
+  return {kind:g('kind').trim(),name:g('name').trim(),size:parse(g('size')),meas:g('meas'),n:parse(g('n'))||1,price:parse(g('price')),regPrice:parse(g('reg')),prot:parse(g('prot')),fat:parse(g('fat')),kcal:parse(g('kcal'))}})}
 function pRecalc(){if(sumTouched)return;var t=0;pItems().forEach(function(it){t+=it.price*it.n});if(t>0)$('#p-sum').value=fmtq(Math.round(t*100)/100)}
 function openP(){$('#pf').hidden=false;$('#p-open').hidden=true}
 function closeP(){$('#p-sum').value='';$('#p-note').value='';$('#p-items').innerHTML='';sumTouched=false;$('#pf').hidden=true;$('#p-open').hidden=false;catTouched=false}
@@ -596,7 +611,8 @@ function addPItem(pre){
   var el=document.createElement('div');el.className='pitem';
   function v(n){return n?esc(fmtq(Math.round(n*100)/100)):''}
   function row(k,lab,val,req,extra){return '<label class="pl" data-r="'+k+'"'+(req?' data-req="1"':'')+'><span>'+lab+'</span>'+(extra||'')+'<input data-k="'+k+'" inputmode="decimal" value="'+val+'"><b class="ok"></b></label>'}
-  el.innerHTML='<div class="ph"><input data-k="name" list="p-names" value="'+esc(pre.name||'')+'" placeholder="Товар: начните вводить"><button type="button" class="ib x" aria-label="Убрать товар">✕</button></div>'+
+  el.innerHTML='<div class="ph"><input data-k="name" list="p-names" value="'+esc(pre.name||'')+'" placeholder="Товар с упаковки: марка, жирность"><button type="button" class="ib x" aria-label="Убрать товар">✕</button></div>'+
+   '<label class="pl" data-r="kind" data-req="1"><span>Продукт (для списка)</span><input data-k="kind" class="wide" list="p-kinds" value="'+esc(pre.kind||'')+'" placeholder="молоко, творог…" style="text-align:left" inputmode="text"><b class="ok"></b></label>'+
    '<label class="pl" data-r="size" data-req="1"><span>Объём</span><input data-k="size" inputmode="decimal" value="'+v(c.size)+'"><select data-k="meas">'+MEAS.map(function(m){return '<option'+(m===c.meas?' selected':'')+'>'+m+'</option>'}).join('')+'</select><b class="ok"></b></label>'+
    row('n','Штук',v(pre.n||1),1)+row('price','Цена, ₽',v(c.price),1)+'<label class="pl" data-r="reg"><span>Без акции: ₽ или скидка %</span><input data-k="reg" inputmode="decimal" value="'+v(+pre.regPrice||0)+'" placeholder="₽" style="width:78px"><input data-k="pct" inputmode="decimal" placeholder="%" style="width:52px"><b class="ok"></b></label>'+
    row('prot','Белок на 100 г',esc(pre.prot?fmtq(+pre.prot):''),0)+row('fat','Жирность, %',esc(pre.fat?fmtq(+pre.fat):''),0)+row('kcal','Ккал на 100 г',esc(pre.kcal?fmtq(+pre.kcal):''),0)+
@@ -607,14 +623,15 @@ function addPItem(pre){
     var pc=parse(q('pct').value),pr0=parse(q('price').value);
     if(e&&e.target===q('reg'))q('pct').value='';
     else if(pc>0&&pc<100&&pr0>0)q('reg').value=fmtq(Math.round(pr0/(1-pc/100)*100)/100);
-    Array.prototype.forEach.call(el.querySelectorAll('.pl'),function(r){var k=r.dataset.r,i=q(k),ok=i&&parse(i.value)>0;r.querySelector('.ok').textContent=ok?'✓':'';r.classList.toggle('need',!!r.dataset.req&&!ok)});
+    Array.prototype.forEach.call(el.querySelectorAll('.pl'),function(r){var k=r.dataset.r,i=q(k),ok=i&&(k==='kind'?!!i.value.trim():parse(i.value)>0);r.querySelector('.ok').textContent=ok?'✓':'';r.classList.toggle('need',!!r.dataset.req&&!ok)});
     var it={v:2,size:parse(q('size').value),meas:q('meas').value,prot:parse(q('prot').value)},pr=parse(q('price').value),rg=parse(q('reg').value),n=parse(q('n').value)||1,b=baseAmt(it),o=[];
     if(b&&pr>0)o.push(f1(perBase(it,pr))+' ₽/'+b.u);if(protCost(it,pr)>0)o.push(f1(protCost(it,pr))+' ₽ за 1 г белка');if(rg>pr&&pr>0)o.push('экономия '+fmtq(Math.round((rg-pr)*n*100)/100)+' ₽');
     q('calc').textContent=o.length?'= '+o.join(' · '):'';q('name').style.borderColor=q('name').value.trim()?'':'var(--o)';pRecalc()}
   el.addEventListener('input',calc);el.addEventListener('change',calc);
   q('name').addEventListener('change',function(){var s=findStock(this.value),first=$('#p-items .pitem')===el;
     if(first&&!catTouched){var gc=(s&&s.cat&&CATS.indexOf(s.cat)>=0)?s.cat:guessCat(this.value);$('#p-cat').value=gc}
-    if(!s)return;var c2=stockVals(s);
+    if(!q('kind').value.trim())q('kind').value=(s&&s.kind)||guessKind(this.value);
+    if(!s){calc();return}var c2=stockVals(s);
     q('size').value=c2.size?fmtq(c2.size):'';q('meas').value=c2.meas;
     if(c2.price)q('price').value=fmtq(Math.round(c2.price*100)/100);['prot','fat','kcal'].forEach(function(k){if(+s[k])q(k).value=fmtq(+s[k])});
     if(s.shop&&SHOPS.indexOf(s.shop)>=0&&!pItems().slice(0,-1).length)$('#p-shop').value=s.shop;calc()});
@@ -625,11 +642,11 @@ function stockAddBought(it,shop){
   var s=findStock(it.name),today=ymd(new Date());
   if(s){var c=stockVals(s);if(s.deleted)c.qty=0;var o=Object.assign(strip(s),{deleted:false,deletedAt:0,v:2,size:it.size||c.size,meas:it.meas||c.meas,qty:Math.round((c.qty+it.n)*100)/100,unit:'уп.',step:0.1,pack:0,min:c.min,bulkQty:c.bq,bulkPrice:c.bp});
     if(it.price>0){if(Math.abs(it.price-c.price)>0.001||!s.priceDate)o.priceDate=today;o.price=it.price;o.shop=shop}
-    if(it.prot>0)o.prot=it.prot;if(it.fat>0)o.fat=it.fat;if(it.kcal>0)o.kcal=it.kcal;o.regPrice=it.regPrice>it.price?it.regPrice:0;put('stock',s.id,o);return s.id}
-  var nid=uid();put('stock',nid,{v:2,name:it.name,size:it.size,meas:it.meas,qty:it.n,unit:'уп.',step:0.1,pack:0,place:'Холодильник',min:1,shop:shop,price:it.price,priceDate:it.price>0?today:'',prot:it.prot,fat:it.fat||0,kcal:it.kcal||0,regPrice:it.regPrice>it.price?it.regPrice:0,cat:guessCat(it.name),note:''});return nid;
+    if(it.kind)o.kind=it.kind;if(it.prot>0)o.prot=it.prot;if(it.fat>0)o.fat=it.fat;if(it.kcal>0)o.kcal=it.kcal;o.regPrice=it.regPrice>it.price?it.regPrice:0;put('stock',s.id,o);return s.id}
+  var nid=uid();put('stock',nid,{v:2,kind:it.kind||guessKind(it.name),name:it.name,size:it.size,meas:it.meas,qty:it.n,unit:'уп.',step:0.1,pack:0,place:'Холодильник',min:1,shop:shop,price:it.price,priceDate:it.price>0?today:'',prot:it.prot,fat:it.fat||0,kcal:it.kcal||0,regPrice:it.regPrice>it.price?it.regPrice:0,cat:guessCat(it.name),note:''});return nid;
 }
 function qtyLabel(s){if(s.v!==2)return fmtq(+s.qty||0)+' '+esc(s.unit||'');var q=Math.round((+s.qty||0)*100)/100;
-  if(q<=1)return '≈'+Math.round(q*100)+'%';var f=Math.floor(q+1e-9),r=Math.round((q-f)*100);return f+' уп.'+(r>=5?' + ≈'+r+'%':'')}
+  return '≈'+Math.round(q*100)+'%'}
 function itemStock(it){var s=it.sid?data.stock.find(function(x){return x.id===it.sid}):null;return s||findStock(it.name)}
 function pRow(x,canDel){var d=(x.date||'').split('-');
   var del=(x.items||[]).map(function(it,i){if(!it||!it.name)return '';var s=itemStock(it);if(s&&!s.deleted)return '';
@@ -644,7 +661,7 @@ function softDel(s){
 }
 function restoreItem(pid,i){var p=data.purchases.find(function(x){return x.id===pid});if(!p||!p.items||!p.items[i])return;var it=p.items[i],s=itemStock(it);
   if(s){put('stock',s.id,Object.assign(strip(s),{deleted:false,deletedAt:0}))}
-  else{var nid=uid();put('stock',nid,{v:2,name:it.name,size:it.size,meas:it.meas||'шт',qty:it.n||1,unit:'уп.',step:0.1,pack:0,place:'Холодильник',min:1,shop:p.shop||'',price:it.price||0,priceDate:p.date||'',prot:it.prot||0,cat:guessCat(it.name),note:''})}
+  else{var nid=uid();put('stock',nid,{v:2,kind:it.kind||guessKind(it.name),name:it.name,size:it.size,meas:it.meas||'шт',qty:it.n||1,unit:'уп.',step:0.1,pack:0,place:'Холодильник',min:1,shop:p.shop||'',price:it.price||0,priceDate:p.date||'',prot:it.prot||0,cat:guessCat(it.name),note:''})}
   toast('Восстановлено в запасы: '+it.name);
   renderAll();if($('#ap-close')&&$('#ov').classList.contains('on'))openAllP();
 }
