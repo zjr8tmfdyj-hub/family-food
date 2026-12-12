@@ -135,6 +135,7 @@ details[open]>summary::after{content:"−"}
 .phrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.phbtn{font-size:14px;font-weight:700;color:var(--accent);cursor:pointer;padding:6px 0}.thumbs img,.sthumbs img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.sthumbs{display:flex;gap:6px;margin-top:6px}
 #best{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:25;display:none;font-size:14px;touch-action:pan-y;transition:transform .2s,opacity .2s}
 #best.on{display:block}#best .bk{font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}#best b{display:block}#best .bm{color:var(--muted);font-size:13px}#best .bx{float:right;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}#best ul{list-style:none;padding:0;margin:6px 0 0}#best li{padding:4px 0;border-top:1px solid var(--line);font-size:13px}#best .more{border:0;background:none;color:var(--accent);font-weight:700;padding:4px 0;cursor:pointer}
+.plan>summary{font-size:16px}.plr{padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}.plh{display:flex;justify-content:space-between;gap:8px;font-size:14px}.plh span{color:var(--muted)}.pbar{position:relative;height:8px;background:var(--soft);border-radius:4px;margin:6px 0 4px;overflow:visible}.pbar i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:4px}.pbar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.6}.plr small{color:var(--muted);font-size:12.5px}
 .sheet{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));max-height:90%;overflow:auto}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(84px + var(--lift) + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-weight:700;display:none;z-index:30;max-width:528px;margin:0 auto}
 body.ro .edit{display:none!important}
@@ -196,6 +197,7 @@ body.locked .wrap,body.locked nav{display:none}
 <!-- ============ ЗАПАСЫ ============ -->
 <section class="tab" id="t-stock">
   <div id="buy"></div>
+  <div id="plan"></div>
   <div class="chips" id="pl" style="margin-top:12px"></div>
   <div class="card"><div class="list" id="slist"></div></div>
   
@@ -359,7 +361,7 @@ function rpc(fn,body){
 function applyRows(rows){
   var d={purchases:[],stock:[],meals:[]};
   (rows||[]).forEach(function(r){
-    if(r.c==='settings'){if(r.id==='main')settings=Object.assign({budget:DEF.budget,sweetLimit:DEF.sweetLimit,preSpent:DEF.preSpent},r.data)}
+    if(r.c==='settings'){if(r.id==='norms')norms=(r.data&&r.data.list)||{};if(r.id==='main')settings=Object.assign({budget:DEF.budget,sweetLimit:DEF.sweetLimit,preSpent:DEF.preSpent},r.data)}
     else if(d[r.c])d[r.c].push(Object.assign({id:r.id},r.data));
   });
   data=d;
@@ -377,7 +379,8 @@ function refresh(){
 }
 function put(c,id,obj){
   if(role!=='editor'){toast('Режим просмотра: менять может только Таня');return Promise.resolve()}
-  if(c==='settings')settings=Object.assign({},settings,obj);
+  if(c==='settings'&&id==='norms')norms=obj.list||{};
+  else if(c==='settings')settings=Object.assign({},settings,obj);
   else{var a=data[c],i=a.findIndex(function(x){return x.id===id}),o=Object.assign({id:id},obj);if(i<0)a.push(o);else a[i]=o}
   renderAll();writing++;
   queue=queue.then(function(){return rpc('fs_put',{p_code:code,p_c:c,p_id:id,p_data:obj})}).catch(function(){toast('Не сохранилось. Проверьте связь и повторите.')}).then(function(){writing--;lastSnap='';return refresh()});
@@ -497,7 +500,37 @@ function buyHtml(w){
   return html;
 }
 var SHOPDEF={'Говядина':{shop:'Лента или опт',prot:19,pack:0.27},'Бёдра куриные':{shop:'Лента или опт',prot:18,pack:0.27},'Грудка куриная':{shop:'Лента или опт',prot:22,pack:0.27},'Рыба':{shop:'Лента',prot:20,pack:0.25},'Яйца':{shop:'Лента'},'Творог 5%':{shop:'Лента',prot:17,pack:0.7},'Кефир':{shop:'Лента'},'Булгур':{shop:'Метро'},'Овсянка':{shop:'Метро'},'Финики':{shop:'Метро'}};
-var migrating=false,lowOpen=false,pDate='';
+var migrating=false,lowOpen=false,pDate='',norms={};
+var PLAN=[['Горбуша',3,'кг'],['Скумбрия',0.6,'кг'],['Говядина',1.1,'кг'],['Свинина',1.1,'кг'],['Курица',2.7,'кг'],['Яйца',90,'шт'],['Яичный белок',3,'кг'],['Творог',5.6,'кг'],['Кефир',9,'л'],['Йогурт',3.6,'кг'],['Адыгейский',1.1,'кг'],['Гречка',0.8,'кг'],['Чечевица',0.5,'кг'],['Овощи замороженные',6,'кг'],['Картофель',2.5,'кг']];
+function toU(size,meas){size=+size||0;if(meas==='г')return {v:size/1000,u:'кг'};if(meas==='мл')return {v:size/1000,u:'л'};return {v:size,u:meas||'шт'}}
+function monthKeyOf(d){return String(d||'').slice(0,7)}
+function planAgg(k,unit){var mk=ymd(today||new Date()).slice(0,7),b=0,sp=0,home=0;
+  data.purchases.forEach(function(p){if(monthKeyOf(p.date)!==mk)return;(p.items||[]).forEach(function(it){if(!it||itKind(it)!==k)return;var t=toU(it.size,it.meas);if(t.u===unit)b+=t.v*(+it.n||1);sp+=(+it.price||0)*(+it.n||1)})});
+  live().forEach(function(s){if(s.v!==2)return;var sk=String(s.kind||guessKind(s.name)).trim().toLowerCase();if(sk!==k)return;var t=toU(s.size,s.meas);if(t.u===unit)home+=t.v*(+s.qty||0)});
+  return {b:b,sp:sp,home:home}}
+function planHtml(){var ks=Object.keys(norms).filter(function(k){return +norms[k].amt>0}).sort();
+  var dIn=new Date((today||new Date()).getFullYear(),(today||new Date()).getMonth()+1,0).getDate(),dNow=(today||new Date()).getDate(),exp=dNow/dIn;
+  var body=ks.map(function(k){var n=norms[k],a=planAgg(k,n.u),pct=Math.min(100,Math.round(a.b/n.amt*100)),lag=a.b<n.amt*exp*0.85;
+    return '<div class="plr" data-act="best" data-kind="'+esc(n.name||k)+'"><div class="plh"><b>'+esc(n.name||k)+'</b><span>норма '+fmtq(n.amt)+' '+esc(n.u)+'</span></div>'+
+      '<div class="pbar"><i style="width:'+pct+'%"></i><em style="left:'+Math.round(exp*100)+'%"></em></div>'+
+      '<small>куплено '+fmtq(Math.round(a.b*100)/100)+' '+esc(n.u)+' ('+Math.round(a.b/n.amt*100)+'%)'+(a.sp?' · '+rub(a.sp):'')+' · дома ≈'+fmtq(Math.round(a.home*100)/100)+' '+esc(n.u)+'</small></div>'}).join('');
+  return '<details class="card plan"'+(planOpen?' open':'')+'><summary>План на месяц'+(ks.length?' · '+ks.length+' прод.':'')+'</summary>'+(body||'<div class="empty">Нормы пока не заданы.</div>')+
+    '<div class="hint" style="margin-top:6px">Полоса — сколько куплено от нормы. Вертикальная метка — сколько должно быть куплено к сегодняшнему дню.</div><button type="button" class="btn ghost" data-act="norms" style="margin-top:8px">Нормы на месяц ›</button></details>'}
+var planOpen=true;
+function openNorms(){var ks={};Object.keys(norms).forEach(function(k){ks[k]=norms[k]});
+  data.stock.concat([]).forEach(function(s){var k=String(s.kind||guessKind(s.name)).trim().toLowerCase();if(k&&!ks[k])ks[k]={name:s.kind||guessKind(s.name),amt:0,u:toU(s.size,s.meas).u}});
+  function rowH(k,n){return '<label class="pl"><span>'+esc(n.name||k)+'</span><input data-nk="'+esc(k)+'" data-nn="'+esc(n.name||k)+'" inputmode="decimal" value="'+(+n.amt?fmtq(+n.amt):'')+'" placeholder="—" style="width:80px"><select data-nu="'+esc(k)+'" style="width:64px">'+['кг','л','шт'].map(function(u){return '<option'+(u===n.u?' selected':'')+'>'+u+'</option>'}).join('')+'</select></label>'}
+  $('#sheet').innerHTML='<h2 style="font-size:18px;margin-bottom:6px">Нормы на месяц</h2><div class="hint" style="margin-top:0">Сколько продукта нужно семье за месяц. Пустое поле — продукт не в плане.</div><div class="pitem" id="nl">'+Object.keys(ks).sort().map(function(k){return rowH(k,ks[k])}).join('')+'</div>'+
+    '<button type="button" class="lnk" id="n-plan">+ Подставить план Артемия (на 4 недели)</button><label class="pl" style="border:0"><span>Новый продукт</span><input id="n-new" placeholder="напр. Молоко" style="width:150px;text-align:left"></label>'+
+    '<button type="button" class="btn" id="n-save">Сохранить</button><button type="button" class="btn ghost" id="n-no" style="margin-top:10px">Отмена</button>';
+  $('#ov').classList.add('on');$('#n-no').onclick=closeSheet;
+  $('#n-plan').onclick=function(){PLAN.forEach(function(r){var k=r[0].toLowerCase(),ex=$('#nl').querySelector('[data-nk="'+k+'"]');if(ex){if(!ex.value)ex.value=fmtq(r[1]);ex.parentNode.querySelector('select').value=r[2]}else{var d=document.createElement('div');d.innerHTML=rowH(k,{name:r[0],amt:r[1],u:r[2]});$('#nl').appendChild(d.firstChild)}});toast('План подставлен — проверьте и сохраните')};
+  $('#n-new').addEventListener('change',function(){var v=this.value.trim();if(!v)return;var d=document.createElement('div');d.innerHTML=rowH(v.toLowerCase(),{name:v,amt:0,u:'кг'});$('#nl').appendChild(d.firstChild);this.value='';$('#nl').lastChild.querySelector('input').focus()});
+  $('#n-save').onclick=function(){var L={};Array.prototype.forEach.call($('#nl').querySelectorAll('[data-nk]'),function(i){var a=parse(i.value);if(a>0)L[i.dataset.nk]={name:i.dataset.nn,amt:a,u:i.parentNode.querySelector('select').value}});
+    put('settings','norms',{list:L});closeSheet();toast('Нормы сохранены: '+Object.keys(L).length)};
+}
+document.addEventListener('toggle',function(e){if(e.target.classList&&e.target.classList.contains('plan'))planOpen=e.target.open},true);
+
 var PROTK=/твор|кефир|йогурт|сыр|молок|яйц|яичн|кур|грудк|бедр|филе|индей|горбуш|скумбр|рыб|лосос|минта|треск|говяд|свин|телят|протеин|чечев|нут|фасол|кревет|кальмар|печен/i;
 function isProtKind(k){return PROTK.test(String(k||''))}
 function itKind(it){return String(it.kind||guessKind(it.name)||'').trim().toLowerCase()}
@@ -570,6 +603,7 @@ function renderStock(){
   var w=warnItems();
   var bd=$('#bd');bd.style.display=w.length?'block':'none';bd.textContent=w.length;
   $('#buy').innerHTML=w.length?buyHtml(w):'';
+  $('#plan').innerHTML=planHtml();
   $('#pl').innerHTML=['Все'].concat(PLACES).map(function(p){return '<button data-pl="'+p+'" class="'+(p===placeF?'on':'')+'">'+p+'</button>'}).join('');
   var items=live().filter(function(s){return placeF==='Все'||s.place===placeF}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ru')});
   var html=items.map(function(s){
@@ -813,7 +847,8 @@ document.addEventListener('click',function(e){
   else if(a==='shopseed'){data.stock.forEach(function(x){var d=SHOPDEF[x.name];if(d&&!x.shop){put('stock',x.id,Object.assign(strip(x),d))}});toast('Магазины подставлены; цены внесите сами')}
   else if(a==='seed'){DEFSTOCK.forEach(function(r){put('stock',uid(),{name:r[0],qty:r[1],unit:r[2],place:r[3],min:r[4],step:r[5],note:r[6]})})}
   else if(a==='allp')openAllP();
-  else if(a==='best'){var sb=data.stock.find(function(x){return x.id===id});if(sb)showBest(sb.kind||guessKind(sb.name))}
+  else if(a==='best'){if(t.dataset.kind){showBest(t.dataset.kind);return}var sb=data.stock.find(function(x){return x.id===id});if(sb)showBest(sb.kind||guessKind(sb.name))}
+  else if(a==='norms')openNorms();
   else if(a==='records')openRecords();
   else if(a==='tostock'){lowOpen=false;document.querySelector('nav button[data-t=stock]').click()}
   else if(a==='restore')restoreItem(id,+t.dataset.i);
