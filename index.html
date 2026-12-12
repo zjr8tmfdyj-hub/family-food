@@ -136,6 +136,7 @@ details[open]>summary::after{content:"−"}
 #best{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:25;display:none;font-size:14px;touch-action:pan-y;transition:transform .2s,opacity .2s}
 #best.on{display:block}#best .bk{font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}#best b{display:block}#best .bm{color:var(--muted);font-size:13px}#best .bx{float:right;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}#best ul{list-style:none;padding:0;margin:6px 0 0}#best li{padding:4px 0;border-top:1px solid var(--line);font-size:13px}#best .more{border:0;background:none;color:var(--accent);font-weight:700;padding:4px 0;cursor:pointer}
 .plan>summary{font-size:16px}.plr{padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}.plh{display:flex;justify-content:space-between;gap:8px;font-size:14px}.plh span{color:var(--muted)}.pbar{position:relative;height:8px;background:var(--soft);border-radius:4px;margin:6px 0 4px;overflow:visible}.pbar i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:4px}.pbar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.6}.plr small{color:var(--muted);font-size:12.5px}
+#undo{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 14px;display:none;align-items:center;justify-content:space-between;gap:10px;z-index:26;font-size:14px;font-weight:700}#undo.on{display:flex}#undo button{border:0;background:var(--accent);color:#fff;font-weight:800;border-radius:9px;padding:8px 12px;cursor:pointer}
 .sheet{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));max-height:90%;overflow:auto}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(84px + var(--lift) + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-weight:700;display:none;z-index:30;max-width:528px;margin:0 auto}
 body.ro .edit{display:none!important}
@@ -246,7 +247,7 @@ body.locked .wrap,body.locked nav{display:none}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<div id="best" role="status"></div>
+<div id="best" role="status"></div><div id="undo" role="status"></div>
 <script>
 (function(){
 'use strict';
@@ -448,7 +449,7 @@ function renderBudget(){
   var all=data.purchases.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)}),pl=all.slice(0,5);
   $('#plist').innerHTML=pl.length?pl.map(function(x){return pRow(x,false)}).join('')+(all.length?'<button type="button" class="row" data-act="allp" style="width:100%;justify-content:center;background:none;border:0;font-size:22px;font-weight:800;color:var(--muted);cursor:pointer" aria-label="Вся история покупок">…</button>':''):'<div class="empty">Покупок пока нет.</div>';
   var wc=warnItems().length;
-  $('#alerts').innerHTML=(b.state==='r'?'<div class="alert"><b>Бюджет в красной зоне</b>Потрачено больше, чем планировали к этому дню.</div>':'')+(sp>1?'<div class="alert"><b>Сладкое сверх лимита</b>Лимит '+rub(sl)+' в месяц превышен.</div>':'')+(wc?'<details class="alert lowd"'+(lowOpen?' open':'')+'><summary><b style="display:inline">Заканчиваются продукты: '+wc+'</b></summary><ul class="lowl">'+warnItems().map(function(s){return '<li><span>'+esc(s.name)+'</span><span>'+qtyLabel(s)+'</span></li>'}).join('')+'</ul><button type="button" class="btn ghost" data-act="tostock" style="margin-top:8px">В запасы</button></details>':'');
+  $('#alerts').innerHTML=(b.state==='r'?'<div class="alert"><b>Бюджет в красной зоне</b>Потрачено больше, чем планировали к этому дню.</div>':'')+(sp>1?'<div class="alert"><b>Сладкое сверх лимита</b>Лимит '+rub(sl)+' в месяц превышен.</div>':'')+(wc?'<details class="alert lowd"'+(lowOpen?' open':'')+'><summary><b style="display:inline">Заканчиваются продукты: '+wc+'</b></summary><ul class="lowl">'+warnItems().map(function(s){return '<li><span>'+esc(s.name)+'</span><span>'+qtyLabel(s)+'<small style="font-weight:400;color:var(--muted)">'+minLabel(s)+'</small></span></li>'}).join('')+'</ul><button type="button" class="btn ghost" data-act="tostock" style="margin-top:8px">В запасы</button></details>':'');
 }
 function fillSettings(){
   if(settingsFilled)return;settingsFilled=true;
@@ -501,6 +502,19 @@ function buyHtml(w){
 }
 var SHOPDEF={'Говядина':{shop:'Лента или опт',prot:19,pack:0.27},'Бёдра куриные':{shop:'Лента или опт',prot:18,pack:0.27},'Грудка куриная':{shop:'Лента или опт',prot:22,pack:0.27},'Рыба':{shop:'Лента',prot:20,pack:0.25},'Яйца':{shop:'Лента'},'Творог 5%':{shop:'Лента',prot:17,pack:0.7},'Кефир':{shop:'Лента'},'Булгур':{shop:'Метро'},'Овсянка':{shop:'Метро'},'Финики':{shop:'Метро'}};
 var migrating=false,lowOpen=false,pDate='',norms={};
+var undoT=0;
+function showUndo(id,pq,txt){var u=$('#undo');u.innerHTML='<span>'+esc(txt)+'</span><button type="button" id="undo-b">Отменить</button>';u.classList.add('on');clearTimeout(undoT);undoT=setTimeout(function(){u.classList.remove('on')},5000);
+  $('#undo-b').onclick=function(){var s=data.stock.find(function(x){return x.id===id});if(s)put('stock',id,Object.assign(strip(s),{qty:pq}));u.classList.remove('on');clearTimeout(undoT);toast('Отменено')}}
+function minLabel(s){return s.v===2&&+s.min>0?' · нужно от '+Math.round(+s.min*100)+'%':''}
+function fixMins(){if(role!=='editor')return;data.stock.forEach(function(s){if(s.v===2&&!s.minFix&&+s.min>1&&Math.abs(+s.min-Math.round(+s.min))>0.001){put('stock',s.id,Object.assign(strip(s),{min:1,minFix:true}))}})}
+var fixedMins=false;
+function openRevision(){var L=live().slice().sort(function(a,b){return (a.place||'').localeCompare(b.place||'')||(a.name||'').localeCompare(b.name||'')}),pl='';
+  var rows=L.map(function(s){var hd=s.place!==pl?'<div class="sub2" style="margin-top:10px">'+esc(s.place||'Без места')+'</div>':'';pl=s.place;
+    return hd+'<label class="pl"><span>'+esc(s.name)+(s.v===2&&+s.size?' <small style="color:var(--muted)">'+fmtq(+s.size)+' '+esc(s.meas||'')+'</small>':'')+'</span><input data-rv="'+esc(s.id)+'" inputmode="decimal" value="'+(s.v===2?Math.round((+s.qty||0)*100):fmtq(+s.qty||0))+'" style="width:70px"><b style="width:22px;color:var(--muted)">'+(s.v===2?'%':esc(s.unit||''))+'</b></label>'}).join('');
+  $('#sheet').innerHTML='<h2 style="font-size:18px;margin-bottom:6px">📝 Ревизия запасов</h2><div class="hint" style="margin-top:0">Пройдите по полкам и впишите, сколько есть: 100 — полная упаковка, 50 — половина, 200 — две, 0 — нет.</div><div class="pitem">'+rows+'</div><button type="button" class="btn" id="rv-save">Сохранить</button><button type="button" class="btn ghost" id="rv-no" style="margin-top:10px">Отмена</button>';
+  $('#ov').classList.add('on');$('#rv-no').onclick=closeSheet;
+  $('#rv-save').onclick=function(){var n=0;Array.prototype.forEach.call(document.querySelectorAll('[data-rv]'),function(i){var s=data.stock.find(function(x){return x.id===i.dataset.rv});if(!s||i.value.trim()==='')return;var v=parse(i.value),q=s.v===2?Math.round(v)/100:v;if(Math.abs(q-(+s.qty||0))>0.0001){put('stock',s.id,Object.assign(strip(s),{qty:Math.max(0,q)}));n++}});closeSheet();toast('Ревизия сохранена: изменено '+n)}}
+
 var PLAN=[['Горбуша',3,'кг'],['Скумбрия',0.6,'кг'],['Говядина',1.1,'кг'],['Свинина',1.1,'кг'],['Курица',2.7,'кг'],['Яйца',90,'шт'],['Яичный белок',3,'кг'],['Творог',5.6,'кг'],['Кефир',9,'л'],['Йогурт',3.6,'кг'],['Адыгейский',1.1,'кг'],['Гречка',0.8,'кг'],['Чечевица',0.5,'кг'],['Овощи замороженные',6,'кг'],['Картофель',2.5,'кг']];
 function toU(size,meas){size=+size||0;if(meas==='г')return {v:size/1000,u:'кг'};if(meas==='мл')return {v:size/1000,u:'л'};return {v:size,u:meas||'шт'}}
 function monthKeyOf(d){return String(d||'').slice(0,7)}
@@ -597,7 +611,7 @@ function migrateLegacy(){
   setTimeout(function(){migrating=false},3000);
 }
 function renderStock(){
-  migrateLegacy();
+  migrateLegacy();if(!fixedMins&&role==='editor'&&data.stock.length){fixedMins=true;setTimeout(fixMins,500)}
   var kl=$('#p-kinds');if(kl){var ks={};data.stock.forEach(function(s){if(s.kind)ks[s.kind]=1});kl.innerHTML=Object.keys(ks).sort().map(function(k){return '<option value="'+esc(k)+'">'}).join('')}
   var dl=$('#p-names');if(dl)dl.innerHTML=live().map(function(s){return '<option value="'+esc(s.name)+'">'}).join('');
   var w=warnItems();
@@ -616,7 +630,7 @@ function renderStock(){
   }
   var miss=live().filter(function(x){return SHOPDEF[x.name]&&!x.shop}).length;
   if(miss&&role==='editor')html+='<button class="btn ghost edit" data-act="shopseed" style="margin-top:10px">Подставить магазины и состав из плана ('+miss+')</button>';
-  $('#slist').innerHTML=html+'<button type="button" class="btn ghost" data-act="records" style="margin-top:10px">🏆 Лучшие цены</button>';
+  $('#slist').innerHTML='<button type="button" class="btn ghost" data-act="revision" style="margin-bottom:10px">📝 Ревизия: сверить с полками</button>'+html+'<button type="button" class="btn ghost" data-act="records" style="margin-top:10px">🏆 Лучшие цены</button>';
 }
 function stockVals(s){
   s=s||{};var c={size:+s.size||0,meas:s.meas||'л',qty:s.id?(+s.qty||0):1,min:s.id?(+s.min||0):1,price:+s.price||0,bq:+s.bulkQty||0,bp:+s.bulkPrice||0,week:+s.week||0};
@@ -838,7 +852,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.fid){pickFood(+t.dataset.fid);return}
   if(t.dataset.gv){$('#g').value=t.dataset.gv;prev();return}
   var a=t.dataset.act,id=t.dataset.id;
-  if(a==='inc'||a==='dec'){var s=data.stock.find(function(x){return x.id===id});if(!s)return;var st=s.v===2?0.1:(+s.step||1),q=Math.max(0,Math.round(((+s.qty||0)+(a==='inc'?1:-1)*st)*1000)/1000);put('stock',id,Object.assign(strip(s),{qty:q}))}
+  if(a==='inc'||a==='dec'){var s=data.stock.find(function(x){return x.id===id});if(!s)return;var st=s.v===2?0.1:(+s.step||1),q=Math.max(0,Math.round(((+s.qty||0)+(a==='inc'?1:-1)*st)*1000)/1000);var pq=+s.qty||0;put('stock',id,Object.assign(strip(s),{qty:q}));showUndo(id,pq,s.name+': '+qtyLabel(Object.assign({},s,{qty:q})))}
   else if(a==='edit')openEdit(id);
   else if(a==='bought'){var s2=data.stock.find(function(x){return x.id===id});if(!s2)return;var b=buyInfo(s2);
     document.querySelector('nav button[data-t=budget]').click();if(SHOPS.indexOf(s2.shop)>=0)$('#p-shop').value=s2.shop;
@@ -849,6 +863,7 @@ document.addEventListener('click',function(e){
   else if(a==='allp')openAllP();
   else if(a==='best'){if(t.dataset.kind){showBest(t.dataset.kind);return}var sb=data.stock.find(function(x){return x.id===id});if(sb)showBest(sb.kind||guessKind(sb.name))}
   else if(a==='norms')openNorms();
+  else if(a==='revision')openRevision();
   else if(a==='records')openRecords();
   else if(a==='tostock'){lowOpen=false;document.querySelector('nav button[data-t=stock]').click()}
   else if(a==='restore')restoreItem(id,+t.dataset.i);
